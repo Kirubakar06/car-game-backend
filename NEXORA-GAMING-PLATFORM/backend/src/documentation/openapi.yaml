@@ -1,0 +1,941 @@
+openapi: 3.0.3
+info:
+  title: Nexora Gaming Platform API
+  version: 1.0.0
+  description: API documentation for the Nexora Gaming Platform.
+servers:
+  - url: http://localhost:3001
+    description: Local development
+tags:
+  - name: Health
+    description: Service and dependency health checks
+  - name: Authentication
+    description: Account authentication
+  - name: API Keys
+    description: Administrator API key lifecycle management
+  - name: Games
+    description: Car, bike, and chess game APIs
+  - name: Users
+    description: Current-user profile APIs
+  - name: Social and Progression
+    description: Friends, notifications, rewards, achievements, and rankings
+  - name: Administration
+    description: User moderation and game catalog administration
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check API liveness
+      responses:
+        "200":
+          description: The API process is responding
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, status, timestamp]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+  /api/v1/health:
+    get:
+      tags: [Health]
+      summary: Check versioned API health
+      responses:
+        "200":
+          description: API is healthy
+  /api/v1/health/database:
+    get:
+      tags: [Health]
+      summary: Check PostgreSQL connectivity
+      responses:
+        "200":
+          description: PostgreSQL is available
+        "503":
+          description: PostgreSQL is unavailable or not configured
+  /api/v1/health/redis:
+    get:
+      tags: [Health]
+      summary: Check Redis connectivity
+      responses:
+        "200":
+          description: Redis is available
+        "503":
+          description: Redis is unavailable or not configured
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in with an active account and create a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        "200":
+          description: Login successful
+        "400":
+          description: Invalid request
+        "401":
+          description: Invalid credentials or inactive account
+        "429":
+          description: Too many login attempts
+  /api/v1/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate a refresh token and issue a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+      responses:
+        "200":
+          description: The old refresh token is revoked and replaced
+        "400":
+          description: Invalid request
+        "401":
+          description: Refresh token is invalid, expired, or reused
+        "429":
+          description: Too many authentication attempts
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke a session using its refresh token
+      description: Revokes refresh tokens for the session. Previously issued access tokens remain valid until their short expiration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+      responses:
+        "200":
+          description: The session's refresh tokens have been revoked
+        "400":
+          description: Invalid request
+        "429":
+          description: Too many authentication attempts
+  /api/v1/games/cars:
+    get:
+      tags: [Games]
+      summary: List active cars
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Active car catalog
+        "403":
+          description: API key is missing the games:read scope
+  /api/v1/games/bikes:
+    get:
+      tags: [Games]
+      summary: List active bikes
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Active bike catalog
+  /api/v1/games/tracks:
+    get:
+      tags: [Games]
+      summary: List tracks for a racing game
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: gameType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [CAR_RACING, BIKE_RACING]
+      responses:
+        "200":
+          description: Active matching tracks
+  /api/v1/games/races:
+    get:
+      tags: [Games]
+      summary: List open and in-progress races
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Racing sessions
+    post:
+      tags: [Games]
+      summary: Create a car or bike race
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gameType, trackId, vehicleId]
+              properties:
+                gameType:
+                  type: string
+                  enum: [CAR_RACING, BIKE_RACING]
+                trackId:
+                  type: string
+                  format: uuid
+                vehicleId:
+                  type: string
+                  format: uuid
+                maxPlayers:
+                  type: integer
+                  minimum: 1
+                  maximum: 16
+      responses:
+        "201":
+          description: Race created with its host already joined
+        "403":
+          description: API key is missing the races:write scope
+  /api/v1/games/races/{id}/join:
+    post:
+      tags: [Games]
+      summary: Join a waiting race
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicleId]
+              properties:
+                vehicleId:
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: Player joined
+        "409":
+          description: Race is full or no longer joinable
+  /api/v1/games/races/{id}/start:
+    post:
+      tags: [Games]
+      summary: Start a hosted race
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Race started
+        "403":
+          description: Only the host can start the race
+  /api/v1/games/races/{id}/checkpoints:
+    post:
+      tags: [Games]
+      summary: Record the next ordered racing checkpoint
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [checkpoint]
+              properties:
+                checkpoint:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: Checkpoint recorded
+        "409":
+          description: Checkpoint order or race state is invalid
+  /api/v1/games/races/{id}/finish:
+    post:
+      tags: [Games]
+      summary: Finish a race after all checkpoints
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Server-calculated result and score
+        "409":
+          description: Race is incomplete or already finished
+  /api/v1/games/chess:
+    get:
+      tags: [Games]
+      summary: List waiting chess matches
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Waiting matches
+    post:
+      tags: [Games]
+      summary: Create a chess match
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "201":
+          description: Waiting chess match created
+  /api/v1/games/chess/{id}:
+    get:
+      tags: [Games]
+      summary: Get chess position and move history
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Chess match state
+        "404":
+          description: Match not found
+  /api/v1/games/chess/{id}/join:
+    post:
+      tags: [Games]
+      summary: Join an open chess match as black
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Match joined
+        "409":
+          description: Match is not joinable
+  /api/v1/games/chess/{id}/moves:
+    post:
+      tags: [Games]
+      summary: Submit a legal chess move
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from:
+                  type: string
+                  pattern: "^[a-h][1-8]$"
+                to:
+                  type: string
+                  pattern: "^[a-h][1-8]$"
+                promotion:
+                  type: string
+                  enum: [q, r, b, n]
+      responses:
+        "200":
+          description: Validated move and updated position
+        "400":
+          description: Illegal move
+        "403":
+          description: Not this player's turn
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Get the authenticated user's profile
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Profile and progression totals
+    patch:
+      tags: [Users]
+      summary: Update username or profile picture
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                profilePicture:
+                  type: string
+                  format: uri
+                  nullable: true
+      responses:
+        "200":
+          description: Profile updated
+        "409":
+          description: Username is already in use
+  /api/v1/leaderboards/{gameType}:
+    get:
+      tags: [Social and Progression]
+      summary: Get a game leaderboard
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: gameType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [CAR_RACING, BIKE_RACING, CHESS]
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [ALL_TIME, WEEKLY, MONTHLY]
+      responses:
+        "200":
+          description: Ranked scores for the requested period
+  /api/v1/achievements:
+    get:
+      tags: [Social and Progression]
+      summary: List achievements and the current user's earned status
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Active achievements
+  /api/v1/rewards:
+    get:
+      tags: [Social and Progression]
+      summary: List claimable rewards
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Active rewards and claim status
+  /api/v1/rewards/{id}/claim:
+    post:
+      tags: [Social and Progression]
+      summary: Claim an active reward once
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: Reward claimed and profile currency updated where applicable
+        "409":
+          description: Reward already claimed
+  /api/v1/friends:
+    get:
+      tags: [Social and Progression]
+      summary: List accepted friends
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Friend list
+  /api/v1/friends/{friendId}:
+    delete:
+      tags: [Social and Progression]
+      summary: Remove a friend
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Friendship removed
+  /api/v1/friends/requests:
+    get:
+      tags: [Social and Progression]
+      summary: List incoming and outgoing friend requests
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Friend requests
+    post:
+      tags: [Social and Progression]
+      summary: Send a friend request by username
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username:
+                  type: string
+      responses:
+        "201":
+          description: Friend request sent and notification created
+        "409":
+          description: Request already exists or users are already friends
+  /api/v1/friends/requests/{id}:
+    delete:
+      tags: [Social and Progression]
+      summary: Cancel or reject a pending friend request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pending request removed
+  /api/v1/friends/requests/{id}/accept:
+    post:
+      tags: [Social and Progression]
+      summary: Accept an incoming friend request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Request accepted and notification created
+  /api/v1/notifications:
+    get:
+      tags: [Social and Progression]
+      summary: List the current user's notifications
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Recent notifications
+  /api/v1/notifications/read-all:
+    patch:
+      tags: [Social and Progression]
+      summary: Mark all notifications as read
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Read notifications updated
+  /api/v1/notifications/{id}/read:
+    patch:
+      tags: [Social and Progression]
+      summary: Mark one notification as read
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Notification marked as read
+  /api/v1/admin/users:
+    get:
+      tags: [Administration]
+      summary: Search and paginate users
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User list; administrator role required
+  /api/v1/admin/users/{id}/status:
+    patch:
+      tags: [Administration]
+      summary: Activate or suspend a user account
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, SUSPENDED]
+      responses:
+        "200":
+          description: User status updated; suspension revokes sessions and keys
+        "403":
+          description: Insufficient administrator role
+  /api/v1/admin/catalog/cars:
+    post:
+      tags: [Administration]
+      summary: Create a car catalog item
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Car created
+  /api/v1/admin/catalog/cars/{id}:
+    patch:
+      tags: [Administration]
+      summary: Activate or deactivate a car catalog item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Car status updated
+  /api/v1/admin/catalog/bikes:
+    post:
+      tags: [Administration]
+      summary: Create a bike catalog item
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Bike created
+  /api/v1/admin/catalog/bikes/{id}:
+    patch:
+      tags: [Administration]
+      summary: Activate or deactivate a bike catalog item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Bike status updated
+  /api/v1/admin/catalog/tracks:
+    post:
+      tags: [Administration]
+      summary: Create a track with ordered checkpoints
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Track created
+  /api/v1/admin/catalog/tracks/{id}:
+    patch:
+      tags: [Administration]
+      summary: Activate or deactivate a track
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Track status updated
+  /api/v1/admin/achievements:
+    post:
+      tags: [Administration]
+      summary: Create an achievement
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Achievement created
+  /api/v1/admin/achievements/{id}:
+    patch:
+      tags: [Administration]
+      summary: Activate or deactivate an achievement
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Achievement status updated
+  /api/v1/admin/rewards:
+    post:
+      tags: [Administration]
+      summary: Create a reward
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Reward created
+  /api/v1/admin/rewards/{id}:
+    patch:
+      tags: [Administration]
+      summary: Activate or deactivate a reward
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Reward status updated
+  /api/v1/admin/api-keys:
+    get:
+      tags: [API Keys]
+      summary: List API keys owned by the authenticated administrator
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: API keys listed without their secret hashes
+        "401":
+          description: Authentication required
+        "403":
+          description: Administrator role required
+    post:
+      tags: [API Keys]
+      summary: Create an API key
+      description: The raw key is returned only once. Store it securely; it cannot be retrieved later.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, scopes, rateLimitPerMinute]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [games:read, races:write, chess:play, profile:read]
+                expiresAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                ipAllowlist:
+                  type: array
+                  items:
+                    oneOf:
+                      - type: string
+                        format: ipv4
+                      - type: string
+                        format: ipv6
+                rateLimitPerMinute:
+                  type: integer
+                  minimum: 1
+                  maximum: 600
+      responses:
+        "201":
+          description: Key created; secret is shown once
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Administrator role required
+  /api/v1/admin/api-keys/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [API Keys]
+      summary: Get a key's metadata
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Key metadata; never includes the raw secret or hash
+        "404":
+          description: Key not found
+    patch:
+      tags: [API Keys]
+      summary: Update an active key
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+      responses:
+        "200":
+          description: Key metadata updated
+        "409":
+          description: Key is revoked
+    delete:
+      tags: [API Keys]
+      summary: Revoke a key
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Key revoked
+        "404":
+          description: Key not found
+  /api/v1/admin/api-keys/{id}/rotate:
+    post:
+      tags: [API Keys]
+      summary: Revoke a key and create a replacement atomically
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Replacement key returned once
+        "409":
+          description: Key already revoked or changed
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key

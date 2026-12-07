@@ -1,0 +1,180 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  color: #eef2f8;
+  background: #090d16;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --panel: #111827;
+  --muted: #9aa8bb;
+  --line: rgba(165, 186, 218, .16);
+  --mint: #32e6cf;
+  --pink: #ff5474;
+  --blue: #727dff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(71, 95, 169, .22), transparent 44%),
+    #090d16;
+}
+
+button, a { font: inherit; }
+button { color: inherit; }
+a { color: inherit; text-decoration: none; }
+
+.home, .play-page { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+.topbar { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 800; letter-spacing: .16em; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #06121a; background: var(--mint); font-weight: 900; }
+.online-pill, .game-badge, .eyebrow, .hud-label, .play-link, .home-footer, .play-footer { font-family: "DM Mono", Consolas, monospace; letter-spacing: .1em; }
+.online-pill { color: #abb9c9; font-size: 10px; }
+.online-pill i { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
+
+.hero { padding: 70px 0 38px; }
+.eyebrow { margin: 0 0 13px; color: var(--mint); font-size: 10px; font-weight: 500; }
+.hero h1, .play-heading h1 { margin: 0; font-size: clamp(36px, 6vw, 66px); line-height: 1.04; letter-spacing: -.055em; }
+.hero h1 span { color: var(--mint); }
+.hero-copy { margin: 17px 0 0; color: var(--muted); font-size: 15px; }
+.game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.game-card {
+  min-height: 355px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(21, 31, 48, .98), rgba(13, 18, 30, .98));
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.game-card:hover, .game-card:focus-visible { transform: translateY(-5px); border-color: rgba(50, 230, 207, .7); box-shadow: 0 16px 46px rgba(0, 0, 0, .28); outline: none; }
+.card-number { position: absolute; z-index: 1; top: 17px; right: 19px; color: #8794aa; font: 11px "DM Mono", monospace; }
+.game-art { width: 100%; height: 150px; margin-bottom: 19px; display: grid; place-items: center; overflow: hidden; border-radius: 11px; background: radial-gradient(circle at 50% 45%, rgba(50, 230, 207, .14), transparent 65%), #0b111c; }
+.art-bike-racing { background: radial-gradient(circle at 50% 45%, rgba(255, 84, 116, .2), transparent 65%), #0b111c; }
+.art-chess { background: radial-gradient(circle at 50% 45%, rgba(114, 125, 255, .22), transparent 65%), #0b111c; }
+.road-art { width: 67%; height: 130%; position: relative; display: flex; justify-content: space-evenly; transform: perspective(170px) rotateX(23deg); background: linear-gradient(90deg, transparent 3%, #333b4b 3% 97%, transparent 97%); }
+.road-art i { width: 2px; height: 100%; background: repeating-linear-gradient(to bottom, #8391a7 0 19px, transparent 19px 39px); opacity: .7; }
+.road-art b { position: absolute; bottom: 17px; left: 50%; color: var(--mint); font-size: 45px; text-shadow: 0 0 28px currentColor; transform: translateX(-50%); }
+.card-bike-racing .road-art b { color: var(--pink); }
+.chess-art { color: #bbc0ff; font-size: 90px; text-shadow: 0 0 32px rgba(114, 125, 255, .6); }
+.game-badge { margin-bottom: 8px; color: var(--mint); font-size: 9px; }
+.card-bike-racing .game-badge { color: var(--pink); }
+.card-chess .game-badge { color: #a3aaff; }
+.card-title { font-size: 22px; font-weight: 800; letter-spacing: -.035em; }
+.card-description { max-width: 310px; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.play-link { display: flex; justify-content: space-between; width: 100%; margin-top: auto; padding-top: 19px; color: #f0f3f8; font-size: 10px; }
+.play-link b { color: var(--mint); font-size: 14px; }
+.home-footer, .play-footer { display: flex; justify-content: space-between; gap: 12px; padding: 26px 0 35px; color: #6f7c90; font-size: 9px; }
+
+.play-topbar { height: 72px; }
+.back-link { color: #acb7c8; font: 10px "DM Mono", monospace; letter-spacing: .1em; }
+.back-link:hover { color: var(--mint); }
+.play-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 42px 0 23px; }
+.play-heading h1 { font-size: clamp(30px, 4vw, 44px); }
+.play-subtitle { max-width: 360px; margin: 0 0 5px; color: var(--muted); font-size: 13px; text-align: right; line-height: 1.7; }
+.game-stage { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, rgba(18, 26, 40, .96), rgba(12, 17, 28, .96)); }
+.play-footer { padding-top: 17px; border-top: 1px solid var(--line); }
+
+.race-hud { display: flex; gap: 38px; padding: 2px 6px 19px; }
+.race-hud > div { display: flex; align-items: baseline; gap: 8px; }
+.hud-label { color: #8391a7; font-size: 9px; }
+.race-hud strong { color: #f2f5fa; font-size: 18px; }
+.race-hud small { color: var(--muted); font: 9px "DM Mono", monospace; }
+.race-layout { display: grid; grid-template-columns: minmax(0, 1fr) 205px; gap: 20px; }
+.canvas-wrap { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, .08); border-radius: 11px; background: #112117; }
+#race-canvas { display: block; width: 100%; height: auto; aspect-ratio: 900 / 520; }
+.race-side { padding: 15px 3px; }
+.race-side .eyebrow { margin-bottom: 21px; }
+.control-key { display: flex; align-items: center; gap: 5px; margin: 12px 0; }
+kbd { display: inline-grid; place-items: center; min-width: 25px; height: 25px; padding: 0 6px; border: 1px solid #39465a; border-bottom-width: 2px; border-radius: 5px; color: #d7dce5; background: #1b2535; font: 10px "DM Mono", monospace; }
+.control-key span { margin-left: 6px; color: var(--muted); font-size: 10px; }
+.race-message { min-height: 43px; margin-top: 26px; padding: 10px; border-left: 2px solid var(--mint); color: #bdc9d8; background: rgba(50, 230, 207, .06); font-size: 10px; line-height: 1.5; }
+.touch-controls { display: none; gap: 8px; margin-top: 13px; }
+.touch-controls button, .secondary-button { min-height: 42px; border: 1px solid var(--line); border-radius: 8px; background: #192437; cursor: pointer; }
+.touch-controls button { flex: 1; touch-action: none; font-size: 11px; font-weight: 800; }
+.touch-controls button:active, .secondary-button:hover { border-color: var(--mint); color: var(--mint); }
+.local-note { margin: 15px 0 0; color: #728096; font-size: 10px; line-height: 1.6; }
+.race-finish { position: absolute; inset: 0; display: grid; place-content: center; color: #fff; text-align: center; background: rgba(4, 7, 12, .55); }
+.hidden { display: none; }
+
+.chess-layout { display: grid; grid-template-columns: minmax(320px, 620px) minmax(200px, 1fr); align-items: start; gap: 35px; }
+.board-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; color: #9ba8ba; font: 9px "DM Mono", monospace; letter-spacing: .08em; }
+.board-topline b { color: #e9edf4; font-size: 16px; vertical-align: middle; }
+.board-topline #chess-status { color: var(--mint); text-align: center; }
+.chess-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; overflow: hidden; border: 5px solid #242d3e; border-radius: 9px; box-shadow: 0 14px 35px rgba(0, 0, 0, .25); }
+.board-square { position: relative; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; font-family: Georgia, serif; font-size: clamp(25px, 5vw, 55px); cursor: pointer; }
+.light-square { background: #c8d3df; }
+.dark-square { background: #52647a; }
+.white-piece { color: #fff; -webkit-text-stroke: 1.4px #273342; text-shadow: 0 2px 2px rgba(0, 0, 0, .45); }
+.black-piece { color: #172332; text-shadow: 0 1px 0 rgba(255, 255, 255, .28); }
+.selected-square { box-shadow: inset 0 0 0 4px #32e6cf; }
+.legal-square::after, .capture-square::after { position: absolute; z-index: 1; content: ""; border-radius: 50%; pointer-events: none; }
+.legal-square::after { width: 23%; height: 23%; background: rgba(11, 38, 42, .34); }
+.capture-square::after { inset: 5%; border: 4px solid rgba(255, 84, 116, .85); }
+.rank-label, .file-label { position: absolute; color: rgba(12, 22, 34, .6); font: 9px "DM Mono", monospace; }
+.rank-label { top: 3px; left: 4px; }
+.file-label { right: 4px; bottom: 2px; }
+.board-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; color: var(--muted); font: 10px "DM Mono", monospace; }
+.secondary-button { min-height: 34px; padding: 0 13px; font: 9px "DM Mono", monospace; }
+.chess-mode-controls { display: flex; gap: 8px; margin: 12px 0 22px; }
+.chess-mode-controls .secondary-button { flex: 1; padding: 0 8px; }
+.chess-mode-controls .active-mode { border-color: var(--mint); color: var(--mint); background: rgba(50, 230, 207, .08); }
+.chess-side { padding: 15px 0; }
+.chess-side h2 { margin: 0; font-size: 21px; }
+.chess-side > p:not(.eyebrow):not(.local-note) { color: var(--muted); font-size: 12px; line-height: 1.8; }
+.chess-side .chess-rules { padding-left: 10px; border-left: 2px solid rgba(114, 125, 255, .6); }
+.turn-indicator { display: flex; align-items: center; gap: 10px; margin-top: 25px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #151f30; color: #e1e7ef; font-size: 11px; }
+.turn-indicator i { width: 11px; height: 11px; border-radius: 50%; }
+.white-turn { background: #f6f7fb; box-shadow: 0 0 12px #fff; }
+.black-turn { background: #192332; box-shadow: 0 0 0 1px #b7c1d0; }
+.move-list { margin-top: 25px; }
+.move-list ol { max-height: 220px; margin: 10px 0 0; padding-left: 24px; overflow-y: auto; color: #dbe1ea; font: 11px "DM Mono", monospace; }
+.move-list li { padding: 4px 0; }
+.move-list li span { display: inline-block; width: 38px; color: #7f8da2; }
+.error-card { color: var(--pink); }
+
+@media (max-width: 860px) {
+  .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .race-layout { grid-template-columns: 1fr; }
+  .race-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 13px; padding: 5px 3px; }
+  .race-side .eyebrow, .race-message { grid-column: 1 / -1; }
+  .control-key { margin: 5px 0; }
+  .race-message { margin-top: 8px; }
+  .chess-layout { grid-template-columns: minmax(0, 1.3fr) minmax(180px, .7fr); gap: 20px; }
+}
+
+@media (max-width: 600px) {
+  .home, .play-page { width: min(100% - 28px, 520px); }
+  .topbar { height: 64px; }
+  .hero { padding: 48px 0 27px; }
+  .hero-copy { font-size: 13px; }
+  .game-grid { grid-template-columns: 1fr; gap: 12px; }
+  .game-card { min-height: 315px; }
+  .game-art { height: 140px; }
+  .home-footer, .play-footer { flex-direction: column; font-size: 8px; }
+  .play-heading { display: block; padding: 33px 0 18px; }
+  .play-subtitle { text-align: left; }
+  .game-stage { padding: 12px; }
+  .race-hud { justify-content: space-between; gap: 7px; padding: 2px 2px 13px; }
+  .race-hud > div { gap: 4px; flex-wrap: wrap; }
+  .race-hud strong { font-size: 14px; }
+  .race-hud .hud-label { width: 100%; }
+  .race-side { grid-template-columns: repeat(2, 1fr); }
+  .touch-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .touch-controls button:nth-child(5), .touch-controls button:nth-child(6) { grid-column: span 2; }
+  .chess-layout { grid-template-columns: 1fr; gap: 12px; }
+  .chess-side { padding: 8px 0; }
+  .board-square { font-size: clamp(29px, 10vw, 48px); }
+  .rank-label, .file-label { font-size: 7px; }
+}

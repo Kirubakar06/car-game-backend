@@ -1,0 +1,23 @@
+{
+  "name": "nexora-gaming-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nexora Gaming Platform monorepo",
+  "engines": {
+    "node": ">=20 <23"
+  },
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "dev:client": "npm --prefix game-client run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:client": "npm --prefix game-client run build",
+    "build": "npm run build:backend && npm run build:client",
+    "start": "npm --prefix backend start",
+    "test": "npm --prefix backend test",
+    "typecheck": "npm --prefix backend run typecheck",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "prisma:deploy": "npm --prefix backend run prisma:deploy",
+    "db:seed": "npm --prefix backend run db:seed"
+  }
+}

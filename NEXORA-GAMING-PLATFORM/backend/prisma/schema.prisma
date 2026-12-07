@@ -1,0 +1,530 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  PLAYER
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum OneTimeTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum GameType {
+  CAR_RACING
+  BIKE_RACING
+  CHESS
+}
+
+enum GameMode {
+  CASUAL
+  RANKED
+  PRIVATE
+}
+
+enum RaceStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ChessStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum ChessResult {
+  WHITE_WIN
+  BLACK_WIN
+  DRAW
+}
+
+enum NotificationType {
+  MATCH_INVITATION
+  MATCH_RESULT
+  FRIEND_REQUEST
+  ACHIEVEMENT
+  ACTIVITY
+}
+
+enum RewardType {
+  XP
+  COINS
+  ITEM
+}
+
+enum LeaderboardPeriod {
+  ALL_TIME
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id                     String             @id @default(uuid()) @db.Uuid
+  email                  String             @unique @db.VarChar(320)
+  username               String             @unique @db.VarChar(32)
+  passwordHash           String             @map("password_hash") @db.VarChar(255)
+  role                   UserRole           @default(PLAYER)
+  status                 UserStatus         @default(PENDING_VERIFICATION)
+  emailVerifiedAt        DateTime?          @map("email_verified_at") @db.Timestamptz(3)
+  failedLoginCount       Int                @default(0) @map("failed_login_count")
+  lockedUntil            DateTime?          @map("locked_until") @db.Timestamptz(3)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime?          @map("deleted_at") @db.Timestamptz(3)
+  profile                UserProfile?
+  refreshTokens          RefreshToken[]
+  oneTimeTokens          OneTimeToken[]
+  sessions               Session[]
+  apiKeys                ApiKey[]
+  hostedRaces            Race[]             @relation("RaceHost")
+  racePlayers            RacePlayer[]
+  raceResults            RaceResult[]
+  whiteChessMatches      ChessMatch[]       @relation("ChessWhitePlayer")
+  blackChessMatches      ChessMatch[]       @relation("ChessBlackPlayer")
+  chessMoves             ChessMove[]        @relation("ChessMovePlayer")
+  chessRating            ChessRating?
+  matchmakingEntries     MatchmakingQueue[]
+  createdRooms           GameRoom[]         @relation("RoomCreator")
+  leaderboardEntries     Leaderboard[]
+  userAchievements       UserAchievement[]
+  userRewards            UserReward[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]         @relation("AuditActor")
+  sentFriendRequests     FriendRequest[]    @relation("FriendRequestSender")
+  receivedFriendRequests FriendRequest[]    @relation("FriendRequestRecipient")
+
+  @@index([status, createdAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique @map("user_id") @db.Uuid
+  profilePicture String?  @map("profile_picture") @db.VarChar(2048)
+  level          Int      @default(1)
+  xp             BigInt   @default(0)
+  coins          Int      @default(0)
+  totalWins      Int      @default(0) @map("total_wins")
+  totalLosses    Int      @default(0) @map("total_losses")
+  totalMatches   Int      @default(0) @map("total_matches")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  sessionId  String    @map("session_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([familyId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+model OneTimeToken {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  type       OneTimeTokenType
+  tokenHash  String           @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?        @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, expiresAt])
+  @@map("one_time_tokens")
+}
+
+model Session {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  ipAddress     String?        @map("ip_address") @db.VarChar(45)
+  userAgent     String?        @map("user_agent") @db.VarChar(512)
+  expiresAt     DateTime       @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+model ApiKey {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  name               String    @db.VarChar(80)
+  keyPrefix          String    @map("key_prefix") @db.VarChar(16)
+  keyHash            String    @unique @map("key_hash") @db.VarChar(64)
+  scopes             String[]  @default([])
+  ipAllowlist        String[]  @default([]) @map("ip_allowlist")
+  rateLimitPerMinute Int       @default(60) @map("rate_limit_per_minute")
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt         DateTime? @map("last_used_at") @db.Timestamptz(3)
+  usageCount         BigInt    @default(0) @map("usage_count")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([keyPrefix])
+  @@map("api_keys")
+}
+
+model Car {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String           @unique @db.VarChar(80)
+  category     String           @db.VarChar(40)
+  speed        Int
+  acceleration Int
+  handling     Int
+  braking      Int
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  upgrades     VehicleUpgrade[]
+  racePlayers  RacePlayer[]
+
+  @@index([category, isActive])
+  @@map("cars")
+}
+
+model Bike {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String           @unique @db.VarChar(80)
+  category     String           @db.VarChar(40)
+  speed        Int
+  acceleration Int
+  handling     Int
+  braking      Int
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  upgrades     VehicleUpgrade[]
+  racePlayers  RacePlayer[]
+
+  @@index([category, isActive])
+  @@map("bikes")
+}
+
+model VehicleUpgrade {
+  id        String   @id @default(uuid()) @db.Uuid
+  carId     String?  @map("car_id") @db.Uuid
+  bikeId    String?  @map("bike_id") @db.Uuid
+  name      String   @db.VarChar(80)
+  stat      String   @db.VarChar(32)
+  value     Int
+  price     Int
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  car       Car?     @relation(fields: [carId], references: [id], onDelete: Cascade)
+  bike      Bike?    @relation(fields: [bikeId], references: [id], onDelete: Cascade)
+
+  @@index([carId, isActive])
+  @@index([bikeId, isActive])
+  @@map("vehicle_upgrades")
+}
+
+model Track {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @db.VarChar(100)
+  gameTypes   GameType[] @map("game_types")
+  distanceM   Int        @map("distance_m")
+  checkpoints Json
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  races       Race[]
+
+  @@unique([name])
+  @@index([isActive])
+  @@map("tracks")
+}
+
+model Race {
+  id         String       @id @default(uuid()) @db.Uuid
+  gameType   GameType     @map("game_type")
+  mode       GameMode     @default(CASUAL)
+  status     RaceStatus   @default(WAITING)
+  hostId     String       @map("host_id") @db.Uuid
+  trackId    String       @map("track_id") @db.Uuid
+  maxPlayers Int          @default(8) @map("max_players")
+  startedAt  DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime?    @map("finished_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  host       User         @relation("RaceHost", fields: [hostId], references: [id], onDelete: Restrict)
+  track      Track        @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  players    RacePlayer[]
+  results    RaceResult[]
+
+  @@index([gameType, status, createdAt])
+  @@index([hostId, createdAt])
+  @@map("races")
+}
+
+model RacePlayer {
+  id         String   @id @default(uuid()) @db.Uuid
+  raceId     String   @map("race_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  carId      String?  @map("car_id") @db.Uuid
+  bikeId     String?  @map("bike_id") @db.Uuid
+  currentLap Int      @default(0) @map("current_lap")
+  checkpoint Int      @default(0)
+  joinedAt   DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+  race       Race     @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  car        Car?     @relation(fields: [carId], references: [id], onDelete: SetNull)
+  bike       Bike?    @relation(fields: [bikeId], references: [id], onDelete: SetNull)
+
+  @@unique([raceId, userId])
+  @@index([userId, joinedAt])
+  @@map("race_players")
+}
+
+model RaceResult {
+  id           String   @id @default(uuid()) @db.Uuid
+  raceId       String   @map("race_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  placement    Int
+  finishTimeMs Int?     @map("finish_time_ms")
+  score        Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  race         Race     @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([raceId, userId])
+  @@unique([raceId, placement])
+  @@index([userId, createdAt])
+  @@map("race_results")
+}
+
+model ChessMatch {
+  id            String       @id @default(uuid()) @db.Uuid
+  whitePlayerId String?      @map("white_player_id") @db.Uuid
+  blackPlayerId String?      @map("black_player_id") @db.Uuid
+  status        ChessStatus  @default(WAITING)
+  result        ChessResult?
+  fen           String       @db.VarChar(128)
+  pgn           String       @default("") @db.Text
+  whiteTimeMs   Int          @map("white_time_ms")
+  blackTimeMs   Int          @map("black_time_ms")
+  turnStartedAt DateTime?    @map("turn_started_at") @db.Timestamptz(3)
+  startedAt     DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime?    @map("finished_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  whitePlayer   User?        @relation("ChessWhitePlayer", fields: [whitePlayerId], references: [id], onDelete: SetNull)
+  blackPlayer   User?        @relation("ChessBlackPlayer", fields: [blackPlayerId], references: [id], onDelete: SetNull)
+  moves         ChessMove[]
+
+  @@index([status, createdAt])
+  @@index([whitePlayerId, createdAt])
+  @@index([blackPlayerId, createdAt])
+  @@map("chess_matches")
+}
+
+model ChessMove {
+  id        String     @id @default(uuid()) @db.Uuid
+  matchId   String     @map("match_id") @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  ply       Int
+  san       String     @db.VarChar(16)
+  from      String     @db.VarChar(2)
+  to        String     @db.VarChar(2)
+  promotion String?    @db.VarChar(1)
+  fenAfter  String     @map("fen_after") @db.VarChar(128)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  match     ChessMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player    User       @relation("ChessMovePlayer", fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, ply])
+  @@index([playerId, createdAt])
+  @@map("chess_moves")
+}
+
+model ChessRating {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  rating      Int      @default(1200)
+  gamesPlayed Int      @default(0) @map("games_played")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([rating])
+  @@map("chess_ratings")
+}
+
+model MatchmakingQueue {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  gameType  GameType @map("game_type")
+  mode      GameMode
+  rating    Int      @default(0)
+  queuedAt  DateTime @default(now()) @map("queued_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([gameType, mode, rating, queuedAt])
+  @@index([expiresAt])
+  @@map("matchmaking_queue")
+}
+
+model GameRoom {
+  id          String   @id @default(uuid()) @db.Uuid
+  roomCode    String   @unique @map("room_code") @db.VarChar(16)
+  gameType    GameType @map("game_type")
+  mode        GameMode @default(PRIVATE)
+  createdById String   @map("created_by_id") @db.Uuid
+  maxPlayers  Int      @default(2) @map("max_players")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   User     @relation("RoomCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([gameType, expiresAt])
+  @@map("game_rooms")
+}
+
+model Leaderboard {
+  id        String            @id @default(uuid()) @db.Uuid
+  gameType  GameType          @map("game_type")
+  period    LeaderboardPeriod
+  periodKey String            @map("period_key") @db.VarChar(16)
+  userId    String            @map("user_id") @db.Uuid
+  rank      Int
+  score     BigInt
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameType, period, periodKey, userId])
+  @@unique([gameType, period, periodKey, rank])
+  @@index([gameType, period, periodKey, rank])
+  @@map("leaderboards")
+}
+
+model Achievement {
+  id          String            @id @default(uuid()) @db.Uuid
+  code        String            @unique @db.VarChar(64)
+  name        String            @db.VarChar(100)
+  description String            @db.VarChar(500)
+  xpReward    Int               @default(0) @map("xp_reward")
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  users       UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  userId        String      @map("user_id") @db.Uuid
+  achievementId String      @map("achievement_id") @db.Uuid
+  earnedAt      DateTime    @default(now()) @map("earned_at") @db.Timestamptz(3)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+
+  @@id([userId, achievementId])
+  @@index([achievementId, earnedAt])
+  @@map("user_achievements")
+}
+
+model Reward {
+  id        String       @id @default(uuid()) @db.Uuid
+  code      String       @unique @db.VarChar(64)
+  name      String       @db.VarChar(100)
+  type      RewardType
+  amount    Int          @default(0)
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  users     UserReward[]
+
+  @@map("rewards")
+}
+
+model UserReward {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  rewardId  String   @map("reward_id") @db.Uuid
+  amount    Int
+  source    String   @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reward    Reward   @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, rewardId])
+  @@index([userId, createdAt])
+  @@map("user_rewards")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(120)
+  body      String           @db.VarChar(1000)
+  data      Json?
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+model FriendRequest {
+  id          String    @id @default(uuid()) @db.Uuid
+  senderId    String    @map("sender_id") @db.Uuid
+  recipientId String    @map("recipient_id") @db.Uuid
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sender      User      @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User      @relation("FriendRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, recipientId])
+  @@index([recipientId, acceptedAt, createdAt])
+  @@map("friend_requests")
+}
